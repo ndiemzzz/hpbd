@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Chúc mừng sinh nhật</title>
+<meta name="claude:search" content="Thiệp sinh nhật tương tác tiếng Việt có bánh kem và nến đang cháy. Người xem ước một điều, giữ nút để thổi nến, rồi xem pháo giấy và lời chúc. Online birthday cake, blow out the candles.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;background:radial-gradient(circle at 50% 70%,#4a2358,#160d2b 70%);color:#fff4e6;font-family:system-ui,sans-serif;text-align:center;overflow-x:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px 14px;transition:filter .6s}
+h1{font-size:clamp(26px,7vw,48px);line-height:1.3;color:#ffd166;text-shadow:0 0 24px #ff8fab88}
+#hint{min-height:3em;max-width:34em;line-height:1.5}
+#cake{position:relative;width:280px;height:250px;margin-top:10px}
+.tier{position:absolute;left:50%;transform:translateX(-50%);border-radius:14px 14px 8px 8px;box-shadow:inset -18px 0 24px #0003}
+.tier::before{content:"";position:absolute;inset:0 0 auto;height:26px;border-radius:14px 14px 0 0;background:radial-gradient(circle at 12px 16px,#fff0f5 11px,transparent 12px) 0 0/30px 30px repeat-x,linear-gradient(#fff0f5 16px,transparent 16px)}
+.t1{bottom:14px;width:260px;height:90px;background:#e05780}
+.t2{bottom:104px;width:190px;height:70px;background:#ff8fab}
+.plate{position:absolute;bottom:0;left:0;width:100%;height:16px;border-radius:50%;background:#d9d4e7}
+.candles{position:absolute;bottom:172px;left:50%;transform:translateX(-50%);display:flex;gap:22px}
+.candle{position:relative;width:12px;height:52px;border:0;border-radius:4px;cursor:pointer;background:repeating-linear-gradient(45deg,#8ecae6 0 6px,#fff 6px 12px)}
+.flame{position:absolute;bottom:56px;left:-3px;width:18px;height:28px;border-radius:50% 50% 50% 50%/65% 65% 35% 35%;background:radial-gradient(circle at 50% 75%,#fff 15%,#ffd166 45%,#ff6b35 80%);box-shadow:0 0 26px 10px #ffb70366;animation:flick .35s infinite alternate;transform-origin:bottom}
+@keyframes flick{to{transform:scale(.9,1.1) rotate(4deg)}}
+.blowing .flame{animation-duration:.08s;rotate:22deg}
+.out .flame{display:none}
+.out::after{content:"";position:absolute;bottom:56px;left:2px;width:8px;height:8px;border-radius:50%;background:#ddd;animation:smoke 2s forwards}
+@keyframes smoke{to{transform:translate(10px,-70px) scale(4);opacity:0}}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+button.btn{font:600 16px system-ui,sans-serif;padding:13px 22px;border:0;border-radius:99px;cursor:pointer;background:#ffd166;color:#2b1638;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-touch-callout:none}
+button.alt{background:#ffffff22!important;color:#fff4e6!important}
+#meter{width:220px;height:8px;background:#fff2;border-radius:9px;overflow:hidden}
+#meter i{display:block;height:100%;width:0;background:#8ecae6}
+#msg{max-width:32em;line-height:1.7;background:#ffffff14;padding:18px 22px;border-radius:18px}
+[hidden]{display:none!important}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<h1>🎉 Chúc mừng sinh nhật<br><span id="name">Tuất Trân</span>! 🎂</h1>
+<p id="hint">Nhắm mắt lại, thầm ước một điều, rồi <b>nhấn giữ nút</b> để thổi nến nhé ✨</p>
+<div id="cake">
+  <div class="plate"></div><div class="tier t1"></div><div class="tier t2"></div>
+  <div class="candles" id="candles"></div>
+</div>
+<div id="meter"><i></i></div>
+<div class="row">
+  <button class="btn" id="blow">🌬️ Giữ để thổi nến</button>
+  <button class="btn alt" id="music">🎵 Bật nhạc</button>
+  <button class="btn alt" id="again" hidden>🕯️ Thắp lại nến</button>
+</div>
+<p id="msg" hidden>Điều ước đã được gửi lên trời rồi đó 🌠<br>Chúc bạn tuổi mới thật nhiều sức khỏe, niềm vui và may mắn. Mong mọi điều bạn vừa ước đều thành sự thật. Cảm ơn vì đã là bạn của mình! 💛</p>
+<canvas id="fx"></canvas>
+<script>
+// ĐỔI TÊN Ở ĐÂY (hoặc thêm #Tên vào cuối đường link)
+const TEN = "Tuất Trân";
+const $ = id => document.getElementById(id);
+function setName(){
+  let n = TEN;
+  try { n = decodeURIComponent(location.hash.slice(1)) || TEN; } catch(e){}
+  $("name").textContent = n;
+}
+setName(); addEventListener("hashchange", setName);
+
+const box = $("candles"), bar = document.querySelector("#meter i");
+const candles = [...Array(5)].map((_, i) => {
+  const c = document.createElement("button");
+  c.className = "candle"; c.setAttribute("aria-label", "Thổi nến " + (i+1));
+  c.innerHTML = '<span class="flame"></span>';
+  c.onclick = () => snuff(c);
+  box.append(c); return c;
+});
+function snuff(c){
+  if (c.classList.contains("out")) return;
+  c.classList.add("out");
+  if (candles.every(x => x.classList.contains("out"))) celebrate();
+}
+
+let timer = null, power = 0;
+function start(){
+  if (timer || candles.every(c => c.classList.contains("out"))) return;
+  box.classList.add("blowing");
+  timer = setInterval(() => {
+    power += 3; bar.style.width = Math.min(power,100) + "%";
+    const n = Math.floor(power / 20);
+    candles.slice(0, n).forEach(snuff);
+    if (power >= 100) stop();
+  }, 50);
+}
+function stop(){ clearInterval(timer); timer = null; box.classList.remove("blowing"); }
+const blow = $("blow");
+blow.onpointerdown = e => { blow.setPointerCapture(e.pointerId); start(); };
+blow.onpointerup = blow.onpointercancel = blow.onlostpointercapture = stop;
+blow.oncontextmenu = e => e.preventDefault();
+blow.onkeydown = e => { if (e.key === " " || e.key === "Enter"){ e.preventDefault(); start(); } };
+blow.onkeyup = blow.onblur = stop;
+
+function celebrate(){
+  stop(); bar.style.width = "100%";
+  $("msg").hidden = false; $("again").hidden = false; blow.hidden = true;
+  $("hint").textContent = "Phù! Nến tắt hết rồi 🥳";
+  confetti();
+}
+$("again").onclick = () => {
+  candles.forEach(c => c.classList.remove("out"));
+  power = 0; bar.style.width = 0;
+  $("msg").hidden = true; $("again").hidden = true; blow.hidden = false;
+  $("hint").textContent = "Ước thêm một điều nữa nào ✨";
+};
+
+const cv = $("fx"), g = cv.getContext("2d");
+let bits = [], raf = 0;
+function confetti(){
+  cv.width = innerWidth; cv.height = innerHeight;
+  bits = [...Array(220)].map(() => ({x:Math.random()*cv.width, y:-Math.random()*cv.height,
+    vx:Math.random()*2-1, vy:2+Math.random()*3, r:Math.random()*6, s:5+Math.random()*7,
+    c:["#ffd166","#ff8fab","#8ecae6","#90e0a8","#c8b6ff"][Math.random()*5|0]}));
+  cancelAnimationFrame(raf); draw();
+}
+function draw(){
+  g.clearRect(0,0,cv.width,cv.height);
+  bits = bits.filter(b => b.y < cv.height + 20);
+  for (const b of bits){
+    b.x += b.vx; b.y += b.vy; b.r += .1;
+    g.save(); g.translate(b.x,b.y); g.rotate(b.r); g.fillStyle = b.c;
+    g.fillRect(-b.s/2,-b.s/4,b.s,b.s/2); g.restore();
+  }
+  if (bits.length) raf = requestAnimationFrame(draw);
+}
+
+// Nhạc Happy Birthday tạo bằng Web Audio, không cần file
+let ac = null;
+$("music").onclick = () => {
+  if (ac){ ac.close(); ac = null; $("music").textContent = "🎵 Bật nhạc"; return; }
+  ac = new (window.AudioContext || window.webkitAudioContext)();
+  const notes = [[392,.75],[392,.25],[440,1],[392,1],[523,1],[494,2],[392,.75],[392,.25],[440,1],[392,1],[587,1],[523,2],
+    [392,.75],[392,.25],[784,1],[659,1],[523,1],[494,1],[440,2],[698,.75],[698,.25],[659,1],[523,1],[587,1],[523,2]];
+  let t = ac.currentTime + .1, last;
+  for (const [f,d] of notes){
+    const o = ac.createOscillator(), v = ac.createGain(), len = d*.5;
+    o.type = "triangle"; o.frequency.value = f;
+    v.gain.setValueAtTime(.001,t); v.gain.exponentialRampToValueAtTime(.2,t+.03);
+    v.gain.exponentialRampToValueAtTime(.001,t+len);
+    o.connect(v).connect(ac.destination); o.start(t); o.stop(t+len);
+    t += len; last = o;
+  }
+  const mine = ac;
+  last.onended = () => { if (ac === mine) $("music").onclick(); };
+  $("music").textContent = "⏹️ Tắt nhạc";
+};
+</script>
+</body>
+</html>
